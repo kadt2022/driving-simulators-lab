@@ -1,0 +1,99 @@
+name: Repository CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate repository boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+
+          def forbidden(path):
+              parts = pathlib.PurePosixPath(path).parts
+              name = parts[-1].lower()
+              return (
+                  parts[0].lower() in {"docs", "stories", "private"}
+                  or name == "agents.md"
+                  or ".git" in parts
+                  or (name.startswith(".env") and name != ".env.example")
+                  or name in {"id_rsa", "id_ed25519", "credentials.json"}
+                  or name.endswith((".pem", ".key", ".p12", ".pfx", ".blend", ".blend1"))
+              )
+
+          tracked = git("ls-files", "-z").decode("utf-8", "surrogateescape").split("\0")
+          violations = sum(forbidden(p) for p in tracked if p)
+          if violations:
+              sys.exit(f"Forbidden tracked files detected: {violations}. Review locally.")
+          for path in ("AGENTS.md", "docs/PROJECT.md", "stories/open/example.md"):
+              result = subprocess.run(["git", "check-ignore", "-q", "--", path])
+              if result.returncode != 0:
+                  sys.exit("Required private documentation exclusion is missing.")
+          if not pathlib.Path("README.md").is_file():
+              sys.exit("Root README.md is required.")
+
+          # Basic secret detection; never print matching content.
+          patterns = [
+              re.compile(rb"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"),
+              re.compile(rb"gh[pousr]_[A-Za-z0-9]{30,}"),
+              re.compile(rb"github_pat_[A-Za-z0-9_]{30,}"),
+              re.compile(rb"(?:AKIA|ASIA)[A-Z0-9]{16}"),
+              re.compile(rb"sk-(?:proj-|ant-api[0-9]+-)?[A-Za-z0-9_-]{32,}"),
+          ]
+          for commit in git("rev-list", "--all").decode().splitlines():
+              paths = git("ls-tree", "-r", "-z", "--name-only", commit).decode("utf-8", "surrogateescape").split("\0")
+              if any(forbidden(p) for p in paths if p):
+                  sys.exit("Forbidden file detected in fetched Git history. Review locally.")
+          blobs = git("rev-list", "--objects", "--all").splitlines()
+          for entry in blobs:
+              fields = entry.split(b" ", 1)
+              if len(fields) != 2:
+                  continue
+              oid = fields[0].decode("ascii")
+              if git("cat-file", "-t", oid).strip() != b"blob":
+                  continue
+              data = git("cat-file", "blob", oid)
+              if any(pattern.search(data) for pattern in patterns):
+                  sys.exit("Potential secret detected in fetched history. Review locally.")
+          print("Repository boundary and basic secret checks passed.")
+          PY
+
+  gate:
+    name: CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    if: ${{ always() }}
+    needs: [repository-checks]
+    steps:
+      - name: Require successful checks
+        env:
+          CHECK_RESULT: ${{ needs.repository-checks.result }}
+        run: test "$CHECK_RESULT" = success
