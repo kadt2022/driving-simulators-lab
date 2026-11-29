@@ -1,0 +1,12 @@
+{
+  "name": "@yamba/car-simulator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@yamba/driving-engine": "0.0.0"
+  }
+}
