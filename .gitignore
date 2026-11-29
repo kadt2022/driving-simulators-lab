@@ -2,3 +2,13 @@
 /AGENTS.md
 /docs/
 /stories/
+
+# Build and tooling output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Operating system files
+desktop.ini
+Thumbs.db
