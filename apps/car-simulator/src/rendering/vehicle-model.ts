@@ -1,0 +1,209 @@
+import {
+  Color3,
+  ImportMeshAsync,
+  MeshBuilder,
+  PBRMaterial,
+  StandardMaterial,
+  TransformNode,
+  Vector3,
+  type AbstractMesh,
+  type Scene,
+} from '@babylonjs/core';
+import {
+  GLASS_ALPHA,
+  PLACEHOLDER_BODY,
+  VELA_S_MODEL,
+  VELA_S_MODEL_URL,
+  VELA_S_SPEC,
+} from '../config/vela-s';
+import { blenderModelPointToVehicleFrame } from './coordinate-mapping';
+import { classifyWheelPart, WHEEL_IDS, type WheelId } from './wheel-parts';
+
+export interface WheelNodes {
+  /** Rotates about the vertical axis to steer; parent of the rolling node. */
+  readonly steer: TransformNode;
+  /** Rotates about the axle (vehicle X axis) to roll. */
+  readonly spin: TransformNode;
+}
+
+/**
+ * The vehicle as the renderer sees it. Its root sits at the centre of the rear axle with
+ * X right, Y up and Z forward, matching the frame used by the view and the cameras.
+ */
+export interface VehicleRig {
+  readonly root: TransformNode;
+  readonly wheels: Readonly<Record<WheelId, WheelNodes>>;
+  readonly driverEye: Vector3;
+  readonly isPlaceholder: boolean;
+}
+
+type WheelCenters = Record<WheelId, Vector3>;
+type WheelPartsByWheel = Record<WheelId, { spin: AbstractMesh[]; steerOnly: AbstractMesh[] }>;
+
+function emptyParts(): WheelPartsByWheel {
+  return {
+    'front-left': { spin: [], steerOnly: [] },
+    'front-right': { spin: [], steerOnly: [] },
+    'rear-left': { spin: [], steerOnly: [] },
+    'rear-right': { spin: [], steerOnly: [] },
+  };
+}
+
+/** Creates the steer and spin nodes of each wheel and moves the wheel parts under them. */
+function buildWheelNodes(
+  scene: Scene,
+  root: TransformNode,
+  centers: WheelCenters,
+  parts: WheelPartsByWheel,
+): Record<WheelId, WheelNodes> {
+  const wheels = {} as Record<WheelId, WheelNodes>;
+  for (const id of WHEEL_IDS) {
+    const steer = new TransformNode(`steer-${id}`, scene);
+    steer.parent = root;
+    steer.position.copyFrom(centers[id]);
+    const spin = new TransformNode(`spin-${id}`, scene);
+    spin.parent = steer;
+    // setParent keeps each part exactly where it is in the world.
+    for (const mesh of parts[id].spin) {
+      mesh.setParent(spin);
+    }
+    for (const mesh of parts[id].steerOnly) {
+      mesh.setParent(steer);
+    }
+    wheels[id] = { steer, spin };
+  }
+  return wheels;
+}
+
+/**
+ * The model's glazing uses physical transmission, which renders almost opaque here. Showing it
+ * as plain translucent glass keeps the road visible from the driver seat. The file is untouched.
+ */
+function makeGlazingTranslucent(meshes: readonly AbstractMesh[]): void {
+  for (const mesh of meshes) {
+    const material = mesh.material;
+    if (material instanceof PBRMaterial && material.name.includes('glazing')) {
+      material.subSurface.isRefractionEnabled = false;
+      material.alpha = GLASS_ALPHA;
+      material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    }
+  }
+}
+
+async function loadVelaS(scene: Scene, root: TransformNode): Promise<VehicleRig> {
+  const result = await ImportMeshAsync(VELA_S_MODEL_URL, scene);
+
+  // The loader maps Blender (x, y, z) to (-x, z, -y): the front faces +X. Turn it to +Z and
+  // put the rear axle at the origin.
+  const model = new TransformNode('vela-s-model', scene);
+  model.parent = root;
+  model.rotation.y = -Math.PI / 2;
+  model.position.z = VELA_S_MODEL.rearAxleBlenderX;
+  for (const mesh of result.meshes) {
+    if (mesh.parent === null) {
+      mesh.parent = model;
+    }
+  }
+  makeGlazingTranslucent(result.meshes);
+  root.computeWorldMatrix(true);
+
+  const parts = emptyParts();
+  const centers = {} as WheelCenters;
+  for (const mesh of result.meshes) {
+    const wheelPart = classifyWheelPart(mesh.name);
+    if (wheelPart === null) {
+      continue;
+    }
+    mesh.computeWorldMatrix(true);
+    mesh.refreshBoundingInfo({});
+    if (mesh.name.startsWith('Performance tire')) {
+      centers[wheelPart.wheel] = mesh.getBoundingInfo().boundingBox.centerWorld.clone();
+    }
+    parts[wheelPart.wheel][wheelPart.role === 'spin' ? 'spin' : 'steerOnly'].push(mesh);
+  }
+  for (const id of WHEEL_IDS) {
+    if (!(id in centers)) {
+      throw new Error(`Vela S model: tire of wheel ${id} not found`);
+    }
+  }
+
+  const eye = VELA_S_MODEL.driverEyeBlender;
+  const point = blenderModelPointToVehicleFrame(eye.x, eye.y, eye.z, VELA_S_MODEL.rearAxleBlenderX);
+  return {
+    root,
+    wheels: buildWheelNodes(scene, root, centers, parts),
+    driverEye: new Vector3(point.x, point.y, point.z),
+    isPlaceholder: false,
+  };
+}
+
+function flatColor(scene: Scene, name: string, color: Color3): StandardMaterial {
+  const material = new StandardMaterial(name, scene);
+  material.diffuseColor = color;
+  return material;
+}
+
+/** Simple box-and-cylinder vehicle used when the official model cannot be loaded. */
+function buildPlaceholder(scene: Scene, root: TransformNode): VehicleRig {
+  const body = PLACEHOLDER_BODY;
+  const shell = MeshBuilder.CreateBox(
+    'placeholder-body',
+    { width: body.widthMeters, height: body.heightMeters, depth: body.lengthMeters },
+    scene,
+  );
+  shell.material = flatColor(scene, 'placeholder-paint', new Color3(0.1, 0.25, 0.6));
+  shell.parent = root;
+  shell.position.set(
+    0,
+    body.groundClearanceMeters + body.heightMeters / 2,
+    body.lengthMeters / 2 - body.rearOverhangMeters,
+  );
+
+  const tireMaterial = flatColor(scene, 'placeholder-tire', new Color3(0.05, 0.05, 0.05));
+  const markMaterial = flatColor(scene, 'placeholder-mark', new Color3(0.9, 0.9, 0.9));
+  const radius = VELA_S_SPEC.wheelRadiusMeters;
+  const centers = {} as WheelCenters;
+  const parts = emptyParts();
+  for (const id of WHEEL_IDS) {
+    const side = id.endsWith('left') ? -1 : 1;
+    const z = id.startsWith('front') ? VELA_S_SPEC.wheelbaseMeters : 0;
+    const center = new Vector3(side * body.wheelTrackHalfMeters, radius, z);
+    centers[id] = center;
+    const tire = MeshBuilder.CreateCylinder(
+      `placeholder-tire-${id}`,
+      { diameter: radius * 2, height: body.wheelWidthMeters, tessellation: 24 },
+      scene,
+    );
+    tire.material = tireMaterial;
+    tire.rotation.z = Math.PI / 2;
+    tire.position.copyFrom(center);
+    tire.parent = root;
+    const mark = MeshBuilder.CreateBox(
+      `placeholder-mark-${id}`,
+      { width: body.wheelWidthMeters * 1.02, height: 0.06, depth: radius * 1.6 },
+      scene,
+    );
+    mark.material = markMaterial;
+    mark.position.copyFrom(center);
+    mark.parent = root;
+    parts[id].spin.push(tire, mark);
+  }
+  return {
+    root,
+    wheels: buildWheelNodes(scene, root, centers, parts),
+    driverEye: new Vector3(0.34, 1.2, 1.5),
+    isPlaceholder: true,
+  };
+}
+
+/** Loads the official Vela S; falls back to a placeholder vehicle if it is unavailable. */
+export async function createVehicleRig(scene: Scene): Promise<VehicleRig> {
+  const root = new TransformNode('vehicle', scene);
+  try {
+    return await loadVelaS(scene, root);
+  } catch (error) {
+    console.warn('Vela S model unavailable, using the placeholder vehicle.', error);
+    root.getChildren().forEach((child) => child.dispose());
+    return buildPlaceholder(scene, root);
+  }
+}
