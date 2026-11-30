@@ -12,12 +12,13 @@ import {
 import {
   GLASS_ALPHA,
   PLACEHOLDER_BODY,
+  STEERING_WHEEL,
   VELA_S_MODEL,
   VELA_S_MODEL_URL,
   VELA_S_SPEC,
 } from '../config/vela-s';
 import { blenderModelPointToVehicleFrame } from './coordinate-mapping';
-import { classifyWheelPart, WHEEL_IDS, type WheelId } from './wheel-parts';
+import { classifyWheelPart, isSteeringWheelPart, WHEEL_IDS, type WheelId } from './wheel-parts';
 
 export interface WheelNodes {
   /** Rotates about the vertical axis to steer; parent of the rolling node. */
@@ -35,8 +36,8 @@ export interface VehicleRig {
   readonly wheels: Readonly<Record<WheelId, WheelNodes>>;
   readonly driverEye: Vector3;
   readonly isPlaceholder: boolean;
-  /** Every mesh of the vehicle, for shadow casting and receiving. */
-  readonly meshes: readonly AbstractMesh[];
+  /** Turns with the steering; null when the vehicle has no recognisable steering wheel. */
+  readonly steeringWheel: TransformNode | null;
 }
 
 type WheelCenters = Record<WheelId, Vector3>;
@@ -52,6 +53,32 @@ function emptyParts(): WheelPartsByWheel {
 }
 
 /** Creates the steer and spin nodes of each wheel and moves the wheel parts under them. */
+/** Stands the flat steering wheel up in front of the driver and returns its turning node. */
+function buildSteeringWheel(
+  scene: Scene,
+  root: TransformNode,
+  meshes: readonly AbstractMesh[],
+): TransformNode | null {
+  const parts = meshes.filter((mesh) => isSteeringWheelPart(mesh.name));
+  const hub = parts.find((mesh) => mesh.name === 'Steering wheel hub');
+  if (hub === undefined) {
+    return null;
+  }
+  hub.computeWorldMatrix(true);
+  hub.refreshBoundingInfo({});
+  const tilt = new TransformNode('steering-tilt', scene);
+  tilt.parent = root;
+  tilt.position.copyFrom(hub.getBoundingInfo().boundingBox.centerWorld);
+  const turn = new TransformNode('steering-turn', scene);
+  turn.parent = tilt;
+  for (const part of parts) {
+    part.computeWorldMatrix(true);
+    part.setParent(turn);
+  }
+  tilt.rotation.x = STEERING_WHEEL.tiltRadians;
+  return turn;
+}
+
 function buildWheelNodes(
   scene: Scene,
   root: TransformNode,
@@ -136,7 +163,7 @@ async function loadVelaS(scene: Scene, root: TransformNode): Promise<VehicleRig>
     wheels: buildWheelNodes(scene, root, centers, parts),
     driverEye: new Vector3(point.x, point.y, point.z),
     isPlaceholder: false,
-    meshes: result.meshes,
+    steeringWheel: buildSteeringWheel(scene, root, result.meshes),
   };
 }
 
@@ -196,7 +223,7 @@ function buildPlaceholder(scene: Scene, root: TransformNode): VehicleRig {
     wheels: buildWheelNodes(scene, root, centers, parts),
     driverEye: new Vector3(0.34, 1.2, 1.5),
     isPlaceholder: true,
-    meshes: [shell, ...WHEEL_IDS.flatMap((id) => [...parts[id].spin])],
+    steeringWheel: null,
   };
 }
 

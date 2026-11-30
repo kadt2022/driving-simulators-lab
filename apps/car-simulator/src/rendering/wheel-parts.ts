@@ -53,3 +53,13 @@ export const WHEEL_IDS: readonly WheelId[] = [
   'rear-left',
   'rear-right',
 ];
+
+const STEERING_WHEEL_PART = /^(Leather wrapped steering wheel|Steering wheel )/;
+
+/**
+ * The steering wheel of the Vela S model lies flat in its file. Its rim, hub, spokes and
+ * crest are recognised by name so the renderer can stand them up and turn them.
+ */
+export function isSteeringWheelPart(nodeName: string): boolean {
+  return STEERING_WHEEL_PART.test(nodeName);
+}

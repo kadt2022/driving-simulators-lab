@@ -31,7 +31,13 @@ function fakeRig() {
   const wheels = Object.fromEntries(
     WHEEL_IDS.map((id) => [id, { steer: fakeNode(), spin: fakeNode() }]),
   );
-  return { rig: { root, wheels } as unknown as VehicleRig, root, wheels };
+  const steeringWheel = fakeNode();
+  return {
+    rig: { root, wheels, steeringWheel } as unknown as VehicleRig,
+    root,
+    wheels,
+    steeringWheel,
+  };
 }
 
 const STATE: VehicleState = {
@@ -69,5 +75,17 @@ describe('VehicleView', () => {
     expect(wheels['front-right']?.steer.rotation.y).toBeCloseTo(-0.25);
     expect(wheels['rear-left']?.steer.rotation.y).toBe(0);
     expect(wheels['rear-right']?.steer.rotation.y).toBe(0);
+  });
+
+  it('turns the steering wheel with the steering, opposite to a left turn angle', () => {
+    const { rig, steeringWheel } = fakeRig();
+    new VehicleView(rig).apply(STATE);
+    expect(steeringWheel.rotation.y).toBeCloseTo(-0.25 * 12);
+  });
+
+  it('copes with a vehicle that has no steering wheel', () => {
+    const { rig } = fakeRig();
+    const withoutWheel = { ...rig, steeringWheel: null } as unknown as VehicleRig;
+    expect(() => new VehicleView(withoutWheel).apply(STATE)).not.toThrow();
   });
 });

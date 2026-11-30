@@ -23,14 +23,15 @@ export class CameraRig {
     this.scene = scene;
     this.chase = new FreeCamera('chase-camera', new Vector3(0, 3, -8), scene);
     this.chase.fov = CHASE_CAMERA.fieldOfViewRadians;
-    this.chase.minZ = 0.2;
-    this.chase.maxZ = 8000;
+    this.chase.minZ = 0.5;
+    this.chase.maxZ = 2500;
 
     this.driver = new FreeCamera('driver-camera', driverEye.clone(), scene);
     this.driver.parent = vehicleRoot;
     this.driver.fov = DRIVER_CAMERA.fieldOfViewRadians;
-    this.driver.minZ = 0.05;
-    this.driver.maxZ = 8000;
+    this.driver.rotation.x = DRIVER_CAMERA.pitchRadians;
+    this.driver.minZ = DRIVER_CAMERA.nearMeters;
+    this.driver.maxZ = DRIVER_CAMERA.farMeters;
 
     this.scene.activeCamera = this.chase;
   }

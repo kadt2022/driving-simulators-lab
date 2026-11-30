@@ -9,7 +9,6 @@ import {
   ReflectionProbe,
   RenderTargetTexture,
   Scene,
-  ShadowGenerator,
   StandardMaterial,
   Vector3,
   type AbstractMesh,
@@ -29,13 +28,6 @@ const ROAD_LENGTH = ROAD_END_Z - ROAD_START_Z;
 const ROAD_CENTER_Z = (ROAD_START_Z + ROAD_END_Z) / 2;
 const ROAD_WIDTH = 8;
 const SIDEWALK_WIDTH = 4;
-
-export interface Environment {
-  readonly sun: DirectionalLight;
-  readonly shadows: ShadowGenerator;
-  /** Meshes that must receive shadows from the vehicle. */
-  readonly receivers: readonly AbstractMesh[];
-}
 
 function flatColor(scene: Scene, name: string, color: Color3): StandardMaterial {
   const material = new StandardMaterial(name, scene);
@@ -287,11 +279,11 @@ function createStreet(scene: Scene): void {
 }
 
 /**
- * Builds sky with a sun and clouds, a city street, lights, soft sun shadows, tone mapping
+ * Builds sky with a sun and clouds, a city street, lights, tone mapping
  * and a one-time reflection probe of the sky and road so the car paint has believable
  * reflections without any external texture.
  */
-export function createEnvironment(scene: Scene): Environment {
+export function createEnvironment(scene: Scene): void {
   scene.clearColor = new Color4(0.78, 0.87, 0.95, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogDensity = 0.0005;
@@ -319,15 +311,6 @@ export function createEnvironment(scene: Scene): Environment {
   sun.diffuse = new Color3(1, 0.96, 0.88);
   sun.position = SUN_DIRECTION.scale(-60);
 
-  const shadows = new ShadowGenerator(2048, sun);
-  shadows.usePercentageCloserFiltering = true;
-  shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
-  shadows.bias = 0.0004;
-  shadows.normalBias = 0.02;
-  for (const mesh of receivers) {
-    mesh.receiveShadows = true;
-  }
-
   const probe = new ReflectionProbe('environment-probe', 256, scene);
   probe.position = new Vector3(0, 1.2, 0);
   probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
@@ -337,6 +320,4 @@ export function createEnvironment(scene: Scene): Environment {
   }
   scene.environmentTexture = probe.cubeTexture;
   scene.environmentIntensity = 0.9;
-
-  return { sun, shadows, receivers };
 }

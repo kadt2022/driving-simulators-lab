@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { classifyWheelPart, isFrontWheel, WHEEL_IDS } from '../src/rendering/wheel-parts';
+import {
+  classifyWheelPart,
+  isFrontWheel,
+  isSteeringWheelPart,
+  WHEEL_IDS,
+} from '../src/rendering/wheel-parts';
 
 describe('classifyWheelPart', () => {
   it.each([
@@ -29,4 +34,22 @@ describe('wheel identifiers', () => {
     expect(WHEEL_IDS).toHaveLength(4);
     expect(WHEEL_IDS.filter(isFrontWheel)).toEqual(['front-left', 'front-right']);
   });
+});
+
+describe('isSteeringWheelPart', () => {
+  it.each([
+    'Leather wrapped steering wheel',
+    'Steering wheel hub',
+    'Steering wheel brushed spoke.001',
+    'Steering wheel VELA mark outline',
+  ])('recognises %s', (name) => {
+    expect(isSteeringWheelPart(name)).toBe(true);
+  });
+
+  it.each(['Steering column', 'Performance tire front-left', 'Wheel center cap front-left'])(
+    'leaves %s alone',
+    (name) => {
+      expect(isSteeringWheelPart(name)).toBe(false);
+    },
+  );
 });

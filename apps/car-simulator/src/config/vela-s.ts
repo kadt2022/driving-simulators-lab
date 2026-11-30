@@ -64,6 +64,20 @@ export const GLASS_ALPHA = 0.68;
 /** Direction the sunlight travels: high in the sky, ahead and slightly to the left. */
 export const SUN_DIRECTION = { x: 0.3, y: -0.7, z: -0.55 } as const;
 
+/**
+ * The model's steering wheel lies flat in its file: it is stood up by tilting it about the
+ * lateral axis so its face looks at the driver, then turned with the steering.
+ */
+export const STEERING_WHEEL = {
+  tiltRadians: -1.134,
+  /** Steering wheel rotation for one radian of front wheel angle. */
+  ratio: 12,
+} as const;
+
 export const DRIVER_CAMERA = {
   fieldOfViewRadians: 1.15,
+  /** Looks slightly down so the steering wheel and the dashboard are in view. */
+  pitchRadians: 0.3,
+  nearMeters: 0.1,
+  farMeters: 2500,
 } as const;

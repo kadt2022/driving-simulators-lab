@@ -29,14 +29,8 @@ async function start(): Promise<void> {
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 2));
   engine.resize();
   const scene = new Scene(engine);
-  const environment = createEnvironment(scene);
+  createEnvironment(scene);
   const rig = await createVehicleRig(scene);
-  for (const mesh of rig.meshes) {
-    mesh.receiveShadows = true;
-    if (!mesh.material?.name.includes('glazing')) {
-      environment.shadows.addShadowCaster(mesh);
-    }
-  }
   if (rig.isPlaceholder) {
     hud.showNotice(MESSAGES.modelMissing);
   }
