@@ -72,12 +72,23 @@ export const STEERING_WHEEL = {
   tiltRadians: -1.134,
   /** Steering wheel rotation for one radian of front wheel angle. */
   ratio: 12,
+  /** Size of the rim and spokes relative to the model, which is slightly oversized. */
+  scale: 0.85,
+} as const;
+
+/** Interior colours replacing the model's saddle brown: black leather with blue accents. */
+export const INTERIOR_THEME = {
+  recolor: {
+    'Saddle leather': [0.02, 0.026, 0.045],
+    'Ivory leather stitching': [0.05, 0.2, 0.62],
+  },
+  steeringTrim: [0.035, 0.04, 0.05],
 } as const;
 
 export const DRIVER_CAMERA = {
-  fieldOfViewRadians: 1.15,
+  fieldOfViewRadians: 1.2,
   /** Looks slightly down so the steering wheel and the dashboard are in view. */
-  pitchRadians: 0.3,
+  pitchRadians: 0.38,
   nearMeters: 0.1,
   farMeters: 2500,
 } as const;

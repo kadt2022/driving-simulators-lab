@@ -11,6 +11,7 @@ import {
 } from '@babylonjs/core';
 import {
   GLASS_ALPHA,
+  INTERIOR_THEME,
   PLACEHOLDER_BODY,
   STEERING_WHEEL,
   VELA_S_MODEL,
@@ -53,6 +54,25 @@ function emptyParts(): WheelPartsByWheel {
 }
 
 /** Creates the steer and spin nodes of each wheel and moves the wheel parts under them. */
+/**
+ * Replaces the saddle-brown interior with black leather and blue accents. Materials are shared
+ * between meshes, so each one is recoloured once. The model file is untouched.
+ */
+function applyInteriorTheme(meshes: readonly AbstractMesh[]): void {
+  const recolored = new Set<string>();
+  for (const mesh of meshes) {
+    const material = mesh.material;
+    if (!(material instanceof PBRMaterial) || recolored.has(material.name)) {
+      continue;
+    }
+    const color = (INTERIOR_THEME.recolor as Record<string, readonly number[]>)[material.name];
+    if (color !== undefined) {
+      material.albedoColor = new Color3(color[0], color[1], color[2]);
+      recolored.add(material.name);
+    }
+  }
+}
+
 /** Stands the flat steering wheel up in front of the driver and returns its turning node. */
 function buildSteeringWheel(
   scene: Scene,
@@ -71,11 +91,19 @@ function buildSteeringWheel(
   tilt.position.copyFrom(hub.getBoundingInfo().boundingBox.centerWorld);
   const turn = new TransformNode('steering-turn', scene);
   turn.parent = tilt;
+  const trim = new PBRMaterial('steering-trim', scene);
+  trim.albedoColor = new Color3(...INTERIOR_THEME.steeringTrim);
+  trim.metallic = 0.5;
+  trim.roughness = 0.4;
   for (const part of parts) {
     part.computeWorldMatrix(true);
     part.setParent(turn);
+    if (part.material?.name === 'Forged turbine alloy') {
+      part.material = trim;
+    }
   }
   tilt.rotation.x = STEERING_WHEEL.tiltRadians;
+  tilt.scaling.setAll(STEERING_WHEEL.scale);
   return turn;
 }
 
@@ -134,6 +162,7 @@ async function loadVelaS(scene: Scene, root: TransformNode): Promise<VehicleRig>
     }
   }
   makeGlazingTranslucent(result.meshes);
+  applyInteriorTheme(result.meshes);
   root.computeWorldMatrix(true);
 
   const parts = emptyParts();
