@@ -10,6 +10,7 @@
     "node": ">=24.0.0 <25"
   },
   "scripts": {
+    "dev": "npm run dev -w @yamba/car-simulator",
     "typecheck": "tsc -p packages/driving-engine --noEmit && tsc -p apps/car-simulator --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "format:check": "prettier --check apps packages eslint.config.js vitest.config.ts tsconfig.base.json package.json",
