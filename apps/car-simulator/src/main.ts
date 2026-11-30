@@ -25,9 +25,18 @@ async function start(): Promise<void> {
   const hud = new Hud(requireElement('hud'));
 
   const engine = new Engine(canvas, true);
+  // Render at the screen's pixel density (capped) so the image is sharp, not stretched.
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 2));
+  engine.resize();
   const scene = new Scene(engine);
-  createEnvironment(scene);
+  const environment = createEnvironment(scene);
   const rig = await createVehicleRig(scene);
+  for (const mesh of rig.meshes) {
+    mesh.receiveShadows = true;
+    if (!mesh.material?.name.includes('glazing')) {
+      environment.shadows.addShadowCaster(mesh);
+    }
+  }
   if (rig.isPlaceholder) {
     hud.showNotice(MESSAGES.modelMissing);
   }

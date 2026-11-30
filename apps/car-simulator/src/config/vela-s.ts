@@ -59,7 +59,10 @@ export const CHASE_CAMERA = {
 } as const;
 
 /** Opacity of the glazing: 0 is fully transparent, 1 fully opaque. */
-export const GLASS_ALPHA = 0.22;
+export const GLASS_ALPHA = 0.68;
+
+/** Direction the sunlight travels: high in the sky, ahead and slightly to the left. */
+export const SUN_DIRECTION = { x: 0.3, y: -0.7, z: -0.55 } as const;
 
 export const DRIVER_CAMERA = {
   fieldOfViewRadians: 1.15,

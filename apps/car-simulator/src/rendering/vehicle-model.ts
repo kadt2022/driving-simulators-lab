@@ -35,6 +35,8 @@ export interface VehicleRig {
   readonly wheels: Readonly<Record<WheelId, WheelNodes>>;
   readonly driverEye: Vector3;
   readonly isPlaceholder: boolean;
+  /** Every mesh of the vehicle, for shadow casting and receiving. */
+  readonly meshes: readonly AbstractMesh[];
 }
 
 type WheelCenters = Record<WheelId, Vector3>;
@@ -134,6 +136,7 @@ async function loadVelaS(scene: Scene, root: TransformNode): Promise<VehicleRig>
     wheels: buildWheelNodes(scene, root, centers, parts),
     driverEye: new Vector3(point.x, point.y, point.z),
     isPlaceholder: false,
+    meshes: result.meshes,
   };
 }
 
@@ -193,6 +196,7 @@ function buildPlaceholder(scene: Scene, root: TransformNode): VehicleRig {
     wheels: buildWheelNodes(scene, root, centers, parts),
     driverEye: new Vector3(0.34, 1.2, 1.5),
     isPlaceholder: true,
+    meshes: [shell, ...WHEEL_IDS.flatMap((id) => [...parts[id].spin])],
   };
 }
 
