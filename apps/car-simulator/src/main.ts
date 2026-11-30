@@ -43,7 +43,10 @@ async function start(): Promise<void> {
     if (action === 'toggleReverse') {
       keyboard.toggleGear();
     } else if (action === 'toggleCamera') {
-      cameras.toggle();
+      const kind = cameras.toggle();
+      for (const part of rig.driverSeat) {
+        part.setEnabled(kind === 'chase');
+      }
     } else {
       keyboard.releaseAll();
       const snapshot = session.reset();

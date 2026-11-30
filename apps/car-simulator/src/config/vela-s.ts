@@ -35,7 +35,7 @@ export const VELA_S_MODEL_URL = '/models/vela-s.glb';
  */
 export const VELA_S_MODEL = {
   rearAxleBlenderX: 1.32,
-  driverEyeBlender: { x: -0.16, y: 0.34, z: 1.2 },
+  driverEyeBlender: { x: 0.04, y: 0.34, z: 1.25 },
 } as const;
 
 /** Rough envelope used by the stand-in vehicle when the model is missing. */
@@ -86,9 +86,9 @@ export const INTERIOR_THEME = {
 } as const;
 
 export const DRIVER_CAMERA = {
-  fieldOfViewRadians: 1.2,
+  fieldOfViewRadians: 1.0,
   /** Looks slightly down so the steering wheel and the dashboard are in view. */
-  pitchRadians: 0.38,
+  pitchRadians: 0.2,
   nearMeters: 0.1,
   farMeters: 2500,
 } as const;

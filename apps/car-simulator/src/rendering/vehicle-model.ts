@@ -37,6 +37,8 @@ export interface VehicleRig {
   readonly wheels: Readonly<Record<WheelId, WheelNodes>>;
   readonly driverEye: Vector3;
   readonly isPlaceholder: boolean;
+  /** Parts of the driver seat around the camera, hidden while looking from the driver seat. */
+  readonly driverSeat: readonly AbstractMesh[];
   /** Turns with the steering; null when the vehicle has no recognisable steering wheel. */
   readonly steeringWheel: TransformNode | null;
 }
@@ -54,6 +56,23 @@ function emptyParts(): WheelPartsByWheel {
 }
 
 /** Creates the steer and spin nodes of each wheel and moves the wheel parts under them. */
+/** Back, headrest and trim of the driver seat: the camera sits where they are. */
+const DRIVER_SEAT_PART =
+  /front seat back|Integrated headrest|Headrest support|Seat contrast piping/;
+
+function findDriverSeat(meshes: readonly AbstractMesh[]): AbstractMesh[] {
+  return meshes.filter((mesh) => {
+    if (!DRIVER_SEAT_PART.test(mesh.name)) {
+      return false;
+    }
+    mesh.computeWorldMatrix(true);
+    mesh.refreshBoundingInfo({});
+    const center = mesh.getBoundingInfo().boundingBox.centerWorld;
+    // Driver side (right of the vehicle axis) and front row only.
+    return center.x > 0.1 && center.z > 1 && center.z < 1.8;
+  });
+}
+
 /**
  * Replaces the saddle-brown interior with black leather and blue accents. Materials are shared
  * between meshes, so each one is recoloured once. The model file is untouched.
@@ -192,6 +211,7 @@ async function loadVelaS(scene: Scene, root: TransformNode): Promise<VehicleRig>
     wheels: buildWheelNodes(scene, root, centers, parts),
     driverEye: new Vector3(point.x, point.y, point.z),
     isPlaceholder: false,
+    driverSeat: findDriverSeat(result.meshes),
     steeringWheel: buildSteeringWheel(scene, root, result.meshes),
   };
 }
@@ -252,6 +272,7 @@ function buildPlaceholder(scene: Scene, root: TransformNode): VehicleRig {
     wheels: buildWheelNodes(scene, root, centers, parts),
     driverEye: new Vector3(0.34, 1.2, 1.5),
     isPlaceholder: true,
+    driverSeat: [],
     steeringWheel: null,
   };
 }
